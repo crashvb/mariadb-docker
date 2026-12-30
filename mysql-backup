@@ -13,15 +13,15 @@ function setLock
 	if [[ -f "$LOCK_FILE" ]] ; then
 		pid=$(cat "$LOCK_FILE" | awk '{print $NF'})
 		if [[ "$(ps -p $pid | grep $pid | awk '{print $1}')" -eq "$pid" ]] ; then
-			log "ERROR: Lock file exists; process is running:" $pid >&2
+			logger_error "ERROR: Lock file exists; process is running:" $pid
 			exit 1
 		else
-			log "WARN: Lock file exists; no processes is running!" >&2
+			logger_error "WARN: Lock file exists; no processes is running!"
 		fi
 	fi
 
 	# Create the lock file
-	log "Creating lock file: ${LOCK_FILE}"
+	logger_info "Creating lock file: ${LOCK_FILE}"
 	echo "$$" > "${LOCK_FILE}"
 }
 
@@ -30,7 +30,7 @@ function unsetLock
 {
 	if [[ -f "${LOCK_FILE}" ]] ; then
 		# Destroy the lock file
-		log "Removing lock file: ${LOCK_FILE}"
+		logger_info "Removing lock file: ${LOCK_FILE}"
 		rm "${LOCK_FILE}"
 	fi
 }
@@ -44,7 +44,7 @@ tmp="$(mktemp --directory)"
 cd "${tmp}"
 
 dump="${prefix}.mysqldump.sql.gz"
-log "Generating: ${dump} ..."
+logger_info "Generating: ${dump} ..."
 mysqldump \
 	--add-drop-table \
 	--all-databases \
@@ -58,11 +58,11 @@ mysqldump \
 	> "${dump}" \
 
 digest="${dump}.sha256"
-log "Generating: ${digest} ..."
+logger_info "Generating: ${digest} ..."
 sha256sum --binary "${prefix}".* > "${digest}"
 
 package="${prefix}.pkg"
-log "Generating: ${package} ..."
+logger_info "Generating: ${package} ..."
 tar \
 	--create \
 	--gzip \

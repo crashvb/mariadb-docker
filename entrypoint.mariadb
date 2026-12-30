@@ -2,11 +2,13 @@
 
 set -e -o pipefail
 
+: "${EP_RUN:?}" "${MARIADB_DATA:?}"
+
 export init_file="/etc/mysql/init-file.sql"
 
 # Configure: mariadb
 if [[ ! -e "${EP_RUN}" ]] ; then
-	log "Configuring $(basename "${0}") for first run ..."
+	logger_info "Configuring $(basename "${0}") for first run ..."
 
 	# Generate passwords ...
 	generate_password "mariadb_root"
@@ -19,7 +21,7 @@ if [[ ! -e "${EP_RUN}" ]] ; then
 	echo mariadbca.crt >> /etc/ca-certificates.conf
 	update-ca-certificates
 
-	log "Modifying: 50-server.cnf ..."
+	logger_info "Modifying: 50-server.cnf ..."
 	# https://mariadb.com/kb/en/securing-connections-for-client-and-server/#requiring-tls
 	MARIADB_TLS_CIPHERSUITES="${MARIADB_TLS_CIPHERSUITES:="TLS_AES_256_GCM_SHA384"}"
 	MARIADB_TLS_VERSION="${MARIADB_TLS_VERSION:="TLSv1.3"}"
@@ -35,9 +37,9 @@ if [[ ! -e "${EP_RUN}" ]] ; then
 
 	# Volume initialization
 	if [[ ! -d "${MARIADB_DATA}/mysql" ]] ; then
-		log "Initializing data volume ..."
+		logger_info "Initializing data volume ..."
 
-		log "Priming reserved tables ..."
+		logger_info "Priming reserved tables ..."
 		/usr/bin/mysql_install_db \
 			--auth-root-authentication-method=normal \
 			--datadir="${MARIADB_DATA}" \
@@ -49,7 +51,7 @@ if [[ ! -e "${EP_RUN}" ]] ; then
 			--skip-log-bin \
 			--skip-test-db
 
-		log "Generating: ${init_file} ..."
+		logger_info "Generating: ${init_file} ..."
 		cat <<- EOF > "${init_file}"
 			DELETE FROM mysql.user ;
 			CREATE USER 'root'@'%' IDENTIFIED BY '${MARIADB_ROOT_PASSWORD}' ;
@@ -68,15 +70,15 @@ if [[ ! -e "${EP_RUN}" ]] ; then
 		fi
 
 		[[ -n "${MARIADB_ALLOW_INSECURE_ROOT}" ]] && \
-			log "Relaxing TLS: root" && \
+			logger_info "Relaxing TLS: root" && \
 			echo "ALTER USER 'root'@'%' REQUIRE NONE ;" >> "${init_file}"
 		[[ -n "${MARIADB_ALLOW_INSECURE_USER}" ]] && \
-			log "Relaxying TLS: ${MARIADB_USER}" && \
+			logger_info "Relaxying TLS: ${MARIADB_USER}" && \
 			echo "ALTER USER '${MARIADB_USER}'@'%' REQUIRE NONE ;" >> "${init_file}"
 
 		echo "FLUSH PRIVILEGES ;" >> "${init_file}"
 
-		log "Starting mariadb ..."
+		logger_info "Starting mariadb ..."
 		/usr/sbin/mysqld \
 			--datadir="${MARIADB_DATA}" \
 			--default-time-zone=SYSTEM \
@@ -87,16 +89,16 @@ if [[ ! -e "${EP_RUN}" ]] ; then
 			--user=root \
 			--wsrep_on=OFF &
 
-		log "Waiting for initialization..."
+		logger_info "Waiting for initialization..."
 		mysqladmin --password="${MARIADB_ROOT_PASSWORD}" --silent --wait=30 ping > /dev/null
 
-		log "Stopping mariadb ..."
+		logger_info "Stopping mariadb ..."
 		mysqladmin --password="${MARIADB_ROOT_PASSWORD}" shutdown
 
 		rm --force "${init_file}"
 	fi
 	
-	log "Applying ownership and permissions ..."
+	logger_info "Applying ownership and permissions ..."
 	find "${MARIADB_DATA}" \( \! -user mysql -o \! -group mysql \) -exec chown mysql:mysql {} \;
 fi
 

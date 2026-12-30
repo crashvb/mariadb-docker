@@ -2,28 +2,28 @@
 
 [[ -n "${DEBUG}" ]] && exec 3>&1 || exec 3<> /dev/null
 
-log "Installing test-prerequisits ..."
+logger_info "Installing test-prerequisits ..."
 docker-apt shunit2
 
 TEST_SQL="show variables like '%ssl%'; show session status where \`variable_name\` in ('ssl_cipher', 'ssl_verify_mode', 'ssl_version');"
 
 function oneTimeSetUp()
 {
-	log "Starting supervisord ..."
+	logger_info "Starting supervisord ..."
 	/usr/bin/supervisord --configuration=/etc/supervisor/supervisord.conf &
 	while [[ ! -f /run/mysqld/mysqld.pid ]] ; do
-		log "Waiting for mysqld ..."
+		logger_info "Waiting for mysqld ..."
 		sleep 1
 	done
 
 	defaults_root="$(mktemp /tmp/defaults.XXXXXX.cnf)"
-	log "Defaults [root] : ${defaults_root}"
+	logger_info "Defaults [root] : ${defaults_root}"
 	cat <<- EOF > "${defaults_root}"
 		[client]
 		password="$(cat /run/secrets/mariadb_root_password)"
 	EOF
 	defaults_user="$(mktemp /tmp/defaults.XXXXXX.cnf)"
-	log "Defaults [user] : ${defaults_user}"
+	logger_info "Defaults [user] : ${defaults_user}"
 	cat <<- EOF > "${defaults_user}"
 		[client]
 		password="$(cat /run/secrets/mariadb_user_password)"
